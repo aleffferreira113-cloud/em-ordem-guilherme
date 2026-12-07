@@ -134,7 +134,7 @@ summary { color: var(--accent); cursor: pointer; }
 }
 .row-text .brand-badge { display: grid; }
 .brand-badge img, .bank-mark { width: 34px; height: 34px; object-fit: contain; border-radius: 7px; }
-.bank-mark { background: url("banks/brands.png?v=3") no-repeat; background-size: 500% 500%; }
+.bank-mark { background: url("banks/brands.png?v=4") no-repeat; background-size: 500% 500%; }
 .bank-row { min-height: 65px; }
 .bank-row .row-text { min-height: 44px; }
 .bank-movement-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }

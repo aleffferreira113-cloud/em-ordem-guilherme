@@ -1459,7 +1459,7 @@ $('#inviteForm')?.addEventListener('submit',event=>{
 });
 $('#shareLink').onclick=async ()=>{
   if (!connection) return;
-  const url=new URL('./?v=3',location.href);
+  const url=new URL('./?v=4',location.href);
   url.hash=new URLSearchParams({endpoint:connection.endpoint,key:connection.key}).toString();
   try {await navigator.clipboard.writeText(url.href);syncStatus('Link compartilhado copiado. Ele abre os dados sincronizados.');}
   catch {prompt('Copie o link de acesso',url.href);}
@@ -1468,11 +1468,31 @@ $('#disconnect').onclick=()=>{
   if (busy) return;
   setConnection(null);syncState='Neste aparelho';render();updateConfig();syncStatus('Desconectado. A cópia neste aparelho foi mantida.');
 };
-$('#export').onclick=()=>{
-  const url=URL.createObjectURL(new Blob([JSON.stringify({rows:data.rows},null,2)],{type:'application/json'}));
+function createBackupFile() {
+  const snapshot = {format:'em-ordem-guilherme-backup',version:1,rows:data.rows,
+    details:{banks,transfers,investments,limits,customCards,incomeCredits,cardBrands}};
+  return new File([JSON.stringify(snapshot,null,2)],'em-ordem-backup-'+today()+'.json',{type:'application/json'});
+}
+function downloadBackup(file) {
+  const url=URL.createObjectURL(file);
   const link=document.createElement('a');
-  link.href=url;link.download='em-dia-backup.json';link.click();
-  setTimeout(()=>URL.revokeObjectURL(url),2000);
+  link.href=url;link.download=file.name;link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+$('#export').onclick=()=>downloadBackup(createBackupFile());
+$('#emailBackup').onclick=async ()=>{
+  const file=createBackupFile(), help=$('#emailBackupHelp');
+  help.hidden=true;
+  try {
+    if (navigator.canShare?.({files:[file]})) {
+      await navigator.share({files:[file],title:'Backup do Em Ordem'});
+      return;
+    }
+  } catch(error) {
+    if(error.name==='AbortError') return;
+  }
+  downloadBackup(file);
+  help.hidden=false;
 };
 function validRows(rows) {
   return Array.isArray(rows) && rows.length<=10000 && new Set(rows.map(row=>row?.id)).size===rows.length &&
@@ -1481,8 +1501,38 @@ function validRows(rows) {
       Number.isSafeInteger(row.amount) && row.amount>0 && /^\d{4}-\d{2}-\d{2}$/.test(row.date) &&
       Number.isInteger(row.current) && Number.isInteger(row.total) && row.current>=1 && row.current<=row.total && row.total<=120 && typeof row.paid==='boolean');
 }
+function validateBackupDetails(details) {
+  const id = v=>typeof v==='string' && /^[\w-]{1,100}$/.test(v);
+  const label = v=>typeof v==='string' && v.length<=120;
+  const map = v=>v && Object.getPrototypeOf(v)===Object.prototype;
+  const dated = v=>typeof v==='string' && Number.isFinite(Date.parse(v));
+  const appearance = a=>a==null || (map(a) &&
+    (!a.color || validBrandColor(a.color)) && (!a.logo || validBrandLogo(a.logo)));
+  return map(details) &&
+    Array.isArray(details.banks) && details.banks.every(b=>b && id(b.id)&&label(b.name)&&Number.isSafeInteger(b.amount)&&dated(b.updatedAt)&&appearance(b.appearance)) &&
+    Array.isArray(details.transfers) && details.transfers.every(t=>t && label(t.from)&&label(t.to)&&dated(t.date)&&Number.isSafeInteger(t.amount)) &&
+    Array.isArray(details.investments) && details.investments.every(validInvestment) &&
+    Array.isArray(details.customCards) && details.customCards.every(c=>c && id(c.id)&&label(c.name)&&/^(0[1-9]|[12][0-9]|3[01])$/.test(c.day)&&(c.limit==null||Number.isSafeInteger(c.limit))) &&
+    map(details.limits) && Object.values(details.limits).every(v=>v==null || Number.isSafeInteger(v)) &&
+    map(details.cardBrands) && Object.values(details.cardBrands).every(appearance) &&
+    map(details.incomeCredits) && Object.values(details.incomeCredits).every(c=>c && id(c.account)&&Number.isSafeInteger(c.amount));
+}
 async function importBackup(text) {
-  const incoming = JSON.parse(text).rows;
+  if (text.length>5000000) throw Error('Arquivo grande demais.');
+  const snapshot = JSON.parse(text);
+  const incoming = snapshot.rows;
+  if (snapshot.format==='em-ordem-guilherme-backup') {
+    if (snapshot.version!==1 || !validRows(incoming) || incoming.some(row=>metadataIds.has(row.id)) ||
+        !validateBackupDetails(snapshot.details)) throw Error('Backup completo inválido.');
+    if ((data.rows.length || metadata.length) && !confirm('Restaurar este backup e substituir os dados deste aparelho?')) return false;
+    if (busy || connection) throw Error('Não foi possível restaurar os dados neste momento.');
+    const next = {rows:[...incoming,...detailsMetadata(snapshot.details)],revision:data.revision+1};
+    localStorage.setItem(storage,JSON.stringify(next));
+    applySyncedData(next);
+    render();
+    syncStatus('Backup completo restaurado.');
+    return true;
+  }
   if (!validRows(incoming)) throw new Error('Arquivo de dados inválido.');
   const ids = new Set(data.rows.map(row=>row.id));
   const additions = incoming.filter(row=>!metadataIds.has(row.id) && !ids.has(row.id));

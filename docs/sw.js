@@ -1,17 +1,17 @@
-const cacheName = 'em-ordem-gui-assets-v3';
+const cacheName = 'em-ordem-gui-assets-v4';
 const appShell = './index.html';
 const assets = [
   appShell,
-  './style.css?v=3',
-  './app.js?v=3',
-  './bank-import.js?v=3',
-  './vendor/tesseract/tesseract.min.js?v=3',
-  './manifest.webmanifest?v=3',
-  './icon.png?v=3',
+  './style.css?v=4',
+  './app.js?v=4',
+  './bank-import.js?v=4',
+  './vendor/tesseract/tesseract.min.js?v=4',
+  './manifest.webmanifest?v=4',
+  './icon.png?v=4',
   './icon.png',
   './icon-512.png',
-  './icon-512.png?v=3',
-  './banks/brands.png?v=3'
+  './icon-512.png?v=4',
+  './banks/brands.png?v=4'
 ];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache =>
