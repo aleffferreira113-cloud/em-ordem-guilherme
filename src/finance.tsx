@@ -26,7 +26,20 @@ const tabs = [{ id: "overview", label: "Visão geral", icon: LayoutDashboard }, 
   { id: "banks", label: "Open Finance", icon: Landmark }] as const;
 
 async function api<T>(path: string, payload?: unknown): Promise<T> {
-  const {endpoint,key}=JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+  const connection = localStorage.getItem(storageKey);
+  if (!connection) {
+    if (path === "banks" && !payload) return {ready:false,items:[]} as T;
+    if (path !== "debts") throw new Error("A conexão bancária ainda não está ativa.");
+    const rows: Debt[] = JSON.parse(localStorage.getItem(debtStorageKey) ?? "[]");
+    if (!payload) return rows as T;
+    const {action, id, name, amount, due, paid} = payload as Debt & {action:string};
+    const next = rows.filter(row => row.id !== id);
+    if (action === "save") next.push({id,name,amount,due,paid});
+    next.sort((a,b) => a.due.localeCompare(b.due));
+    localStorage.setItem(debtStorageKey, JSON.stringify(next));
+    return {ok:true} as T;
+  }
+  const {endpoint,key}=JSON.parse(connection);
   const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({path,key,input:payload??null})});
   const data: unknown = await response.json().catch(() => null);
   if (!response.ok || !data || (typeof data==="object" && "error" in data)) {
@@ -49,18 +62,10 @@ function loadWidget() {
   return widgetScript;
 }
 
-function Invitation() {
- const [value,setValue]=useState("");
- const [error,setError]=useState("");
- return <main className="gate"><section className="gate-panel"><Brand/><h1>Abra seu acesso</h1>
- <form onSubmit={e=>{e.preventDefault(); try {const link=new URL(value); if(!remember(link.hash)) throw Error(); location.reload();} catch {setError("Confira o link de acesso.");}}}>
- <label>Link de acesso<input required value={value} onChange={e=>setValue(e.target.value)}/></label>
- <button className="primary">Abrir</button></form><p role="status">{error}</p></section></main>;
-}
-
 function Brand() { return <div className="brand"><span className="brand-mark"><CircleCheck size={21}/></span><span>Em Ordem</span></div>; }
 
 const storageKey = "em-ordem-gui-connection";
+const debtStorageKey = "em-ordem-gui-debts";
 function remember(hash: string) {
  const values = new URLSearchParams(hash.slice(1));
  const endpoint = values.get("endpoint") ?? "";
@@ -70,10 +75,10 @@ function remember(hash: string) {
 }
 if (remember(location.hash)) history.replaceState(null,"",location.pathname);
 export default function Finance() {
- return localStorage.getItem(storageKey) ? <Dashboard signOut="#sair"/> : <Invitation/>;
+ return <Dashboard connected={!!localStorage.getItem(storageKey)}/>;
 }
 
-function Dashboard({ signOut }: { signOut: string }) {
+function Dashboard({ connected }: { connected: boolean }) {
   const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("overview");
   const [debts, setDebts] = useState<Debt[] | null>(null);
   const [banks, setBanks] = useState<BankState | null>(null);
@@ -176,7 +181,7 @@ function Dashboard({ signOut }: { signOut: string }) {
   }
 
   return <div className="shell">
-    <header className="top"><Brand/><a className="signout" href={signOut} onClick={e=>{e.preventDefault(); localStorage.removeItem(storageKey); location.reload();}}>Sair</a></header>
+    <header className="top"><Brand/>{connected ? <button className="quiet" onClick={()=>{localStorage.removeItem(storageKey);location.reload();}}>Desconectar</button> : <small>Salvo neste aparelho</small>}</header>
     <div className="workspace">
       <nav aria-label="Seções" className="nav">{tabs.map(({ id, label, icon: Icon }) =>
         <button key={id} aria-current={tab === id ? "page" : undefined} onClick={() => { setTab(id); setError(""); }}>
