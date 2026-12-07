@@ -79,7 +79,7 @@ export default function Finance() {
 }
 
 function Dashboard({ connected }: { connected: boolean }) {
-  const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("overview");
+  const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("banks");
   const [debts, setDebts] = useState<Debt[] | null>(null);
   const [banks, setBanks] = useState<BankState | null>(null);
   const [month, setMonth] = useState(() => today().slice(0, 7));
@@ -181,7 +181,7 @@ function Dashboard({ connected }: { connected: boolean }) {
   }
 
   return <div className="shell">
-    <header className="top"><Brand/>{connected ? <button className="quiet" onClick={()=>{localStorage.removeItem(storageKey);location.reload();}}>Desconectar</button> : <small>Salvo neste aparelho</small>}</header>
+    <header className="top"><Brand/><a className="signout" href="./">Voltar ao painel</a>{connected ? <button className="quiet" onClick={()=>{localStorage.removeItem(storageKey);location.reload();}}>Desconectar</button> : <small>Salvo neste aparelho</small>}</header>
     <div className="workspace">
       <nav aria-label="Seções" className="nav">{tabs.map(({ id, label, icon: Icon }) =>
         <button key={id} aria-current={tab === id ? "page" : undefined} onClick={() => { setTab(id); setError(""); }}>

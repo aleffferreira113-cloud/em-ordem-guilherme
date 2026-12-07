@@ -1,1 +1,141 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><title>Em Ordem · Guilherme</title><link rel="stylesheet" href="style.css"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="favicon.svg"><script src="app.js?v=2" defer></script></head><body><div id="app"></div></body></html>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="form-action 'none'"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f3f5fc"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" type="image/png" href="icon.png?v=3"><link rel="manifest" href="manifest.webmanifest?v=3"><link rel="apple-touch-icon" href="icon.png?v=3">
+<link rel="stylesheet" href="style.css?v=3"><title>Em Ordem</title>
+<script src="app.js?v=3" defer></script>
+<script src="bank-import.js?v=3" defer></script>
+<style>#inviteForm,.connection-details,#shareLink,#disconnect{display:none!important}</style></head>
+<body>
+<div class="app">
+<header><a class="brand" href="#inicio"><span class="logo">✓</span> Em Ordem</a><div class="header-actions"><span id="syncIndicator" class="sync-indicator"></span><button id="settings" class="icon" aria-label="Configurações e backup">⚙</button></div></header>
+<main>
+<div class="month"><button id="prev" class="icon" aria-label="Mês anterior">‹</button><h1 id="month"></h1><button id="next" class="icon" aria-label="Próximo mês">›</button></div>
+<div id="notice" role="status"></div><div id="view"></div>
+</main>
+<nav aria-label="Menu principal">
+<button data-page="inicio"><span>⌂</span>Início</button>
+<button data-page="dividas"><span>≡</span>Dívidas</button>
+<button data-page="ganhos"><span>↙</span>Entradas</button>
+<button data-page="bancos"><span>▤</span>Bancos</button>
+<button data-page="cartoes"><span>▱</span>Cartões</button>
+<button data-page="investimentos" aria-label="Investimentos"><span>↗</span>Investir</button>
+</nav>
+</div>
+<dialog id="debtChat"><form id="debtChatForm">
+<div class="dialog-head"><h2>Lançar por mensagem</h2><button type="button" class="icon close" aria-label="Fechar">×</button></div>
+<p class="chat-reply">Experimente “Tênis de R$ 120 em 3x no Nubank”, “Ver dívidas dia 20”, “Editar internet” ou “Excluir notebook”.</p>
+<label>Mensagem <textarea name="message" rows="2" maxlength="250" required placeholder="O que você quer fazer nas dívidas?"></textarea></label>
+<div class="actions"><button type="button" class="card-secondary" id="openBankImport">Anexar print</button><button class="card-secondary">Conferir mensagem</button></div>
+<div id="debtChatPreview" class="chat-reply" aria-live="polite" hidden></div>
+<p id="debtChatError" class="form-error" role="status"></p>
+<div class="actions"><button type="button" class="primary" id="saveDebtChat" hidden>Lançar em Dívidas</button></div>
+</form></dialog>
+<dialog id="bankImport"><form id="bankImportForm">
+<div class="dialog-head"><h2>Ler prints do banco</h2><button type="button" class="icon close" aria-label="Fechar">×</button></div>
+<p class="note">O aparelho lê as imagens. Só os dados que você confirmar são salvos.</p>
+<label>O que atualizar <select name="mode"><option value="balances">Saldos das contas</option><option value="outgoing">Histórico de Pix e saídas</option></select></label>
+<label>Até 4 prints ou extratos em TXT <input type="file" name="files" accept="image/png,image/jpeg,image/webp,.txt" multiple required></label>
+<div class="actions"><button id="readBankImport" class="card-secondary" type="button">Ler anexos</button></div>
+<p id="bankImportStatus" class="note" role="status"></p>
+<div id="bankImportPreview"></div>
+<p id="bankImportError" class="form-error" role="status"></p>
+<div class="actions"><button id="saveBankImport" class="primary" hidden>Confirmar e atualizar saldos</button></div>
+</form></dialog>
+<dialog id="editor"><form id="entry">
+<div class="dialog-head"><h2 id="editorTitle"></h2><button type="button" class="icon close" aria-label="Fechar">×</button></div>
+<label>Descrição <input name="name" required maxlength="120"></label>
+<div class="fields"><label>Valor em reais <input name="amount" inputmode="decimal" placeholder="0,00" required></label><label>Data <input name="date" type="date" required></label></div>
+<div id="incomeDetails" hidden>
+<div class="fields"><label>Tipo de entrada <select name="incomeType"></select></label><label>Conta de destino <select name="destinationAccount"></select></label></div>
+<p class="note" id="incomeBankHint" hidden>Cadastre uma conta em Bancos para selecioná-la aqui.</p>
+<p class="note">Ao marcar como recebida, a entrada soma no saldo da conta escolhida.</p>
+<button id="creditExistingIncome" class="card-secondary" type="button" hidden>Somar ao saldo agora</button>
+<p id="incomeCreditError" class="form-error" role="status"></p>
+</div>
+<div class="fields" id="installments"><label>Parcela atual <input name="current" type="number" min="1" max="120" value="1" required></label><label>Total de parcelas <input name="total" type="number" min="1" max="120" value="1" required></label></div>
+<label class="check"><input name="paid" type="checkbox"><span id="paidLabel"></span></label>
+<label id="installmentScope" hidden>Aplicar mudança de nome ou valor a
+<select name="scope"><option value="open">Esta e as demais em aberto</option><option value="single">Somente esta parcela</option><option value="all">Todas, inclusive as pagas</option></select>
+<small id="installmentHint"></small></label>
+<p class="form-error" id="entryError" role="status"></p>
+<div class="actions"><button type="button" id="remove" class="danger">Excluir lançamento</button><button class="primary">Salvar</button></div>
+</form></dialog>
+<dialog id="deleteEditor">
+<div class="dialog-head"><h2>Excluir lançamento</h2><button type="button" class="icon close" aria-label="Cancelar exclusão">×</button></div>
+<p id="deleteDescription"></p>
+<p class="form-error" id="deleteError" role="status"></p>
+<div class="actions delete-actions"><button id="deleteSingle" type="button" class="danger">Somente este lançamento</button><button id="deleteFuture" type="button" class="primary" hidden>Esta e as próximas</button></div>
+</dialog>
+<dialog id="bankEditor"><form id="bankForm">
+<div class="dialog-head"><h2>Saldo bancário</h2><button type="button" class="icon close" aria-label="Fechar">×</button></div>
+<label>Banco ou conta <input name="bankName" required maxlength="60" placeholder="Ex.: Nubank"></label>
+<label>Saldo atual em reais <input name="bankAmount" type="text" inputmode="text" required placeholder="Ex.: 750,00"></label>
+<div data-brand-editor></div>
+<p id="bankError" role="status"></p>
+<div class="actions"><button type="button" id="removeBank" class="danger" hidden>Excluir conta</button><button class="primary">Salvar saldo</button></div>
+</form></dialog>
+<dialog id="bankTransferEditor"><form id="bankTransferForm">
+<div class="dialog-head"><h2 id="bankMovementTitle">Movimentação bancária</h2><button type="button" class="icon close" aria-label="Fechar">×</button></div>
+<div class="fields"><label>Conta de origem <select name="from" aria-describedby="transferFromBalance" required></select><small id="transferFromBalance" class="transfer-balance" aria-live="polite"></small></label><label id="bankDestination">Conta de destino <select name="to" aria-describedby="transferToBalance"></select><small id="transferToBalance" class="transfer-balance" aria-live="polite"></small></label><label id="bankMovementKind" hidden>Tipo de saída <select name="kind"><option value="pix">Pix enviado</option><option value="out">Outra saída</option></select></label></div>
+<label id="bankMovementDescription" hidden>Destinatário ou descrição <input name="description" maxlength="120" placeholder="Ex.: mercado"></label>
+<div class="fields"><label>Valor em reais <input name="amount" inputmode="decimal" required placeholder="0,00"></label><label>Data <input name="date" type="date" required></label></div>
+<button type="button" id="useFullBankBalance" class="card-secondary" disabled>Usar saldo total</button>
+<p id="bankTransferError" class="form-error" role="status"></p>
+<div class="actions"><button class="primary" id="saveBankMovement">Registrar</button></div>
+</form></dialog>
+<dialog id="addCardEditor"><form id="addCardForm">
+<div class="dialog-head"><h2>Novo cartão</h2><button type="button" class="icon close" aria-label="Fechar">×</button></div>
+<label>Nome do cartão <input name="cardName" required maxlength="45"></label>
+<div class="fields"><label>Dia do vencimento <input name="dueDay" type="number" min="1" max="31" required></label><label>Limite em reais <input name="cardLimit" inputmode="decimal" placeholder="Opcional"></label></div>
+<div data-brand-editor></div>
+<p class="form-error" id="addCardError" role="status"></p>
+<div class="actions"><button class="primary">Salvar cartão</button></div>
+</form></dialog>
+<dialog id="cardLimitEditor"><form id="cardLimitForm">
+<div class="dialog-head"><h2 id="limitTitle">Limite do cartão</h2><button type="button" class="icon close" aria-label="Fechar">×</button></div>
+<label>Limite total em reais <input name="limit" inputmode="decimal" placeholder="Opcional"></label>
+<div data-brand-editor></div>
+<p class="form-error" id="limitError" role="status"></p>
+<div class="actions"><button class="primary">Salvar cartão</button></div>
+</form></dialog>
+<dialog id="purchaseEditor"><form id="purchaseForm">
+<div class="dialog-head"><h2 id="purchaseTitle">Nova compra</h2><button type="button" class="icon close" aria-label="Fechar">×</button></div>
+<label>Descrição da compra <input name="description" required maxlength="120"></label>
+<div class="fields"><label>Valor total da compra <input name="purchaseAmount" inputmode="decimal" required placeholder="0,00"></label><label>Número de parcelas <input name="parts" type="number" min="1" max="120" value="1" required></label></div>
+<label>Mês da primeira fatura <input name="firstMonth" type="month" required></label>
+<p class="note" id="purchaseDue"></p>
+<p class="note" id="purchaseTotal" aria-live="polite"></p>
+<p class="form-error" id="purchaseError" role="status"></p>
+<div class="actions"><button id="savePurchase" class="primary">Lançar nas dívidas</button></div>
+</form></dialog>
+<dialog id="investmentEditor"><form id="investmentForm">
+<div class="dialog-head"><h2>Investimento</h2><button type="button" class="icon close" aria-label="Fechar">×</button></div>
+<div class="fields"><label>Instituição <input name="bank" required maxlength="45" placeholder="Itaú"></label><label>Nome <input name="product" required maxlength="65" placeholder="Reserva"></label></div>
+<div class="fields"><label>Saldo informado <input name="balance" inputmode="decimal" required></label><label>Percentual do CDI <input name="cdi" inputmode="decimal" value="100" required></label></div>
+<div class="fields"><label>Rendimento informado <input name="yield" inputmode="decimal" placeholder="Opcional"></label><label>Líquido disponível para resgate <input name="redeemable" inputmode="decimal" placeholder="Opcional"></label></div>
+<label class="check"><input name="guarantee" type="checkbox">Vinculado ao limite do cartão</label>
+<fieldset class="contributions">
+<legend>Aportes para acompanhar pelo CDI</legend>
+<p class="note">Inclua a data e o principal de cada aporte ainda aplicado. Use somente o valor que continua investido.</p>
+<label>Tributação <select name="taxTreatment"><option value="">Não informada</option><option value="fixed">CDB/RDB tributável</option></select></label>
+<div id="investmentContributions"></div>
+<button id="addContribution" class="card-secondary" type="button">+ Adicionar aporte</button>
+</fieldset>
+<p class="form-error" id="investmentError" role="status"></p>
+<div class="actions"><button type="button" id="removeInvestment" class="danger" hidden>Excluir</button><button class="primary">Salvar investimento</button></div>
+</form></dialog>
+<template id="contributionTemplate">
+<div class="contribution-row"><div class="fields"><label>Data do aporte <input type="date" name="lotDate" min="1986-03-06" required></label><label>Valor aplicado <input inputmode="decimal" name="lotAmount" required placeholder="0,00"></label></div><button type="button" class="danger">Remover aporte</button></div>
+</template>
+<dialog id="config"><div class="dialog-head"><h2>Compartilhamento</h2><button class="icon close" aria-label="Fechar">×</button></div>
+<div id="inviteForm"><label>Link de acesso <input id="inviteInput" name="invite" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Cole o link compartilhado" required></label><button id="useInvite" type="button" class="primary">Usar link de acesso</button></div>
+<div id="connectionStatus" role="status"></div>
+<details class="connection-details"><summary>Configurar com URL e chave</summary>
+<form id="connection"><label>URL do Google Apps Script <input name="endpoint" type="url" placeholder="https://script.google.com/macros/s/…/exec" required></label><label>Chave de acesso <input name="key" type="password" autocomplete="off" required></label><div class="actions"><button class="primary">Conectar</button></div></form></details>
+<div class="tools"><button id="shareLink">Copiar link compartilhado</button><button id="disconnect">Desconectar</button><button id="export">Baixar backup</button><button id="reloadApp" type="button">Atualizar app</button><label class="file-button">Importar dados<input id="import" type="file" accept=".json,application/json"></label></div>
+<details class="paste-backup"><summary>Colar backup</summary><form id="pasteBackup"><label>Conteúdo JSON<textarea name="backup" rows="3" required></textarea></label><button class="primary">Importar backup</button></form></details>
+</dialog>
+</body></html>
